@@ -758,6 +758,25 @@ static void *mana_get_rxbuf_pre(struct mana_rxq *rxq, dma_addr_t *da)
 	return va;
 }
 
+static bool
+mana_use_single_rxbuf_per_page(struct mana_port_context *apc, u32 mtu)
+{
+	/* On some platforms with 4K PAGE_SIZE, page_pool fragment allocation
+	 * in the RX refill path (~2kB buffer) can cause significant throughput
+	 * regression under high connection counts. Allow user to force one RX
+	 * buffer per page via ethtool private flag to bypass the fragment
+	 * path.
+	 */
+	if (apc->priv_flags & BIT(MANA_PRIV_FLAG_USE_FULL_PAGE_RXBUF))
+		return true;
+
+	/* For xdp and jumbo frames make sure only one packet fits per page. */
+	if (mtu + MANA_RXBUF_PAD > PAGE_SIZE / 2 || mana_xdp_get(apc))
+		return true;
+
+	return false;
+}
+
 /* Get RX buffer's data size, alloc size, headroom and frag count based on MTU */
 static void mana_get_rxbuf_cfg(struct mana_port_context *apc,
 			       int mtu, u32 *datasize, u32 *alloc_size,
@@ -775,8 +794,11 @@ static void mana_get_rxbuf_cfg(struct mana_port_context *apc,
 	len = SKB_DATA_ALIGN(mtu + MANA_RXBUF_PAD + *headroom);
 	buf_size = ALIGN(len, MANA_RX_FRAG_ALIGNMENT);
 
-	/* For xdp and large buffers make sure only one packet fits per page */
-	if (PAGE_SIZE / buf_size < 2 || mana_xdp_get(apc)) {
+	/* For xdp, large buffers, or when the user forces full-page RX
+	 * buffers via ethtool, make sure only one packet fits per page.
+	 */
+	if (mana_use_single_rxbuf_per_page(apc, mtu) ||
+	    PAGE_SIZE / buf_size < 2) {
 		if (mana_xdp_get(apc))
 			*alloc_size = PAGE_SIZE;
 		else
