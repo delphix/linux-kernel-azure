@@ -149,9 +149,6 @@ CONFIG_SAMPLE_TRACE_PRINTK                      note<'Unnecessary for Azure'>
 CONFIG_SATA_ACARD_AHCI                          policy<{'amd64': 'n', 'arm64': 'n'}>
 CONFIG_SATA_ACARD_AHCI                          note<'modules reduction'>
 
-CONFIG_SATA_INIC162X                            policy<{'amd64': 'n', 'arm64': 'n'}>
-CONFIG_SATA_INIC162X                            note<'modules reduction'>
-
 CONFIG_SATA_MV                                  policy<{'amd64': 'n', 'arm64': 'n'}>
 CONFIG_SATA_MV                                  note<'modules reduction'>
 
